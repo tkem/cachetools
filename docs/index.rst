@@ -611,6 +611,10 @@ often called with the same arguments:
    specify :attr:`__slots__` without including :attr:`__dict__` as one
    of the defined slots.
 
+   When combining :func:`cachedmethod` with other decorators that
+   wrap the method, place :func:`cachedmethod` on top.  Decorating
+   class methods or properties is not supported.
+
    One advantage of :func:`cachedmethod` over the :func:`cached`
    function decorator is that cache properties such as `maxsize` can
    be set at runtime:
@@ -749,6 +753,10 @@ often called with the same arguments:
       due to the fact that chaining descriptors, i.e. using
       descriptors with :func:`classmethod`, was deprecated in Python
       3.11 and removed in Python 3.13.
+
+      Applying another decorator that wraps the method on top of
+      :func:`cachedmethod` is no longer supported, and now raises a
+      :exc:`TypeError` when the method is called.
 
       Using :func:`cachedmethod` with an instance that does not
       provide a mutable :attr:`__dict__` attribute is no longer
