@@ -61,6 +61,8 @@ class SimplifiedTestCaseProtocol(Protocol):
 
     def assertRaises(self, expected_exception: type[BaseException]) -> Any: ...
 
+    def subTest(self, msg: Any = ..., **params: Any) -> Any: ...
+
     def assertRaisesRegex(
         self, expected_exception: type[BaseException], expected_regex: str
     ) -> Any: ...
@@ -482,32 +484,35 @@ class CacheTestMixin(SimplifiedTestCaseProtocol, Generic[C]):
     def test_pickle(self):
         import pickle
 
-        source = self.cache(maxsize=2)
-        source.update({1: 1, 2: 2})
+        # protocols 0 and 1 are not supported
+        for protocol in range(2, pickle.HIGHEST_PROTOCOL + 1):
+            with self.subTest(protocol=protocol):
+                source = self.cache(maxsize=2)
+                source.update({1: 1, 2: 2})
 
-        cache = pickle.loads(pickle.dumps(source))
-        self.assertIsNot(source, cache)
-        self.assertEqual(source, cache)
-        self.assertEqual(source.maxsize, cache.maxsize)
-        self.assertEqual(source.currsize, cache.currsize)
+                cache = pickle.loads(pickle.dumps(source, protocol))
+                self.assertIsNot(source, cache)
+                self.assertEqual(source, cache)
+                self.assertEqual(source.maxsize, cache.maxsize)
+                self.assertEqual(source.currsize, cache.currsize)
 
-        self.assertEqual(2, len(cache))
-        self.assertEqual(1, cache[1])
-        self.assertEqual(2, cache[2])
+                self.assertEqual(2, len(cache))
+                self.assertEqual(1, cache[1])
+                self.assertEqual(2, cache[2])
 
-        cache[3] = 3
-        self.assertEqual(2, len(cache))
-        self.assertEqual(2, cache.currsize)
-        self.assertEqual(3, cache[3])
-        self.assertTrue(1 in cache or 2 in cache)
+                cache[3] = 3
+                self.assertEqual(2, len(cache))
+                self.assertEqual(2, cache.currsize)
+                self.assertEqual(3, cache[3])
+                self.assertTrue(1 in cache or 2 in cache)
 
-        self.assertEqual(2, len(source))
-        self.assertEqual(2, source.currsize)
-        self.assertIn(1, source)
-        self.assertIn(2, source)
-        self.assertNotIn(3, source)
+                self.assertEqual(2, len(source))
+                self.assertEqual(2, source.currsize)
+                self.assertIn(1, source)
+                self.assertIn(2, source)
+                self.assertNotIn(3, source)
 
-        self.assertEqual(cache, pickle.loads(pickle.dumps(cache)))
+                self.assertEqual(cache, pickle.loads(pickle.dumps(cache, protocol)))
 
     def test_pickle_maxsize(self):
         import pickle
@@ -517,9 +522,12 @@ class CacheTestMixin(SimplifiedTestCaseProtocol, Generic[C]):
         for n in [0, 1, sys.getrecursionlimit() * 2]:
             source = self.cache(maxsize=n)
             source.update((i, i) for i in range(n))
-            cache = pickle.loads(pickle.dumps(source))
-            self.assertEqual(n, len(cache))
-            self.assertEqual(source, cache)
+            # protocols 0 and 1 are not supported
+            for protocol in range(2, pickle.HIGHEST_PROTOCOL + 1):
+                with self.subTest(n=n, protocol=protocol):
+                    cache = pickle.loads(pickle.dumps(source, protocol))
+                    self.assertEqual(n, len(cache))
+                    self.assertEqual(source, cache)
 
     def test_copy(self):
         import copy

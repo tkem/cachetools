@@ -86,7 +86,7 @@ inserted into the cache.
       bugfix release.  Therefore, do not rely on being able to
       unpickle a cache, e.g. one stored in a file or database, with a
       different :mod:`cachetools` version than the one it was pickled
-      with.
+      with.  The obsolete pickle protocols 0 and 1 are not supported.
 
 .. autoclass:: FIFOCache(maxsize, getsizeof=None)
    :members: popitem
