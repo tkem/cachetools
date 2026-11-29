@@ -312,6 +312,36 @@ any more, and will lead to surprising results when used with any of
 the memoizing decorators described below.  However, it may be useful
 in its own right.
 
+A shallow copy of a cache, e.g. one made with :func:`copy.copy`,
+shares any attributes added by a subclass with the original.  A
+subclass with mutable state of its own should therefore extend
+:meth:`__copy__`:
+
+.. doctest::
+
+   >>> class EvictionLog(LRUCache):
+   ...     def __init__(self, maxsize):
+   ...         super().__init__(maxsize)
+   ...         self.evicted = []
+   ...
+   ...     def popitem(self):
+   ...         key, value = super().popitem()
+   ...         self.evicted.append(key)
+   ...         return key, value
+   ...
+   ...     def __copy__(self):
+   ...         new = super().__copy__()
+   ...         new.evicted = self.evicted.copy()
+   ...         return new
+
+   >>> import copy
+   >>> c = EvictionLog(maxsize=1)
+   >>> c['a'] = 1
+   >>> d = copy.copy(c)
+   >>> d['b'] = 2
+   >>> c.evicted, d.evicted
+   ([], ['a'])
+
 
 Memoizing decorators
 ====================
