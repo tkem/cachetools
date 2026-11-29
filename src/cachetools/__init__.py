@@ -885,6 +885,12 @@ def cachedmethod(cache, key=keys.methodkey, lock=None, condition=None, info=Fals
         raise TypeError("cache must be callable")
 
     def decorator(method):
+        if not callable(method):
+            raise TypeError(
+                f"Cannot decorate {type(method).__name__!r} object with "
+                "@cachedmethod: decorating class methods or properties is "
+                "not supported"
+            )
         make_info = CacheInfo._make_info if info else None
         return _wrapper(method, cache, key, lock, condition, make_info)
 

@@ -79,12 +79,12 @@ class _MethodDescriptor:
         return owner.__dict__[name]
 
     # Called by whatever wraps the descriptor: @classmethod since Python
-    # 3.13, @staticmethod, @property or any other function decorator.
+    # 3.13, @property or any other function decorator.
     def __call__(self, /, *args, **kwargs):
         raise TypeError(
             "Cannot call @cachedmethod descriptor directly: @cachedmethod must "
-            "be the outermost decorator, and decorating class methods, static "
-            "methods or properties is not supported"
+            "be the outermost decorator, and decorating class methods or "
+            "properties is not supported"
         )
 
     def __get_unbound(self):
