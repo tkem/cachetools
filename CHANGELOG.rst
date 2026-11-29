@@ -1,3 +1,15 @@
+v7.3.5 (2026-11-29)
+===================
+
+- Fix recursive calls with the same cache key waiting forever in
+  ``@cached`` and ``@cachedmethod`` with ``condition``, and in the
+  ``cachetools.func`` decorators (broken since v6.0.0).
+
+- Various documentation improvements.
+
+- Various unit test improvements.
+
+
 v7.3.4 (2026-11-25)
 ===================
 
