@@ -13,7 +13,7 @@ __all__ = (
     "cachedmethod",
 )
 
-__version__ = "8.0.3"
+__version__ = "8.0.4"
 
 import collections
 import collections.abc

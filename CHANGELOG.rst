@@ -1,9 +1,19 @@
+v8.0.4 (2026-11-29)
+===================
+
+- Minor ``@cachedmethod`` error handling improvements.
+
+- Various documentation improvements.
+
+- Various unit test improvements.
+
+
 v8.0.3 (2026-11-25)
 ===================
 
 - Fix recursive calls with the same cache key waiting forever in
   ``@cached`` and ``@cachedmethod`` with ``condition``, and in the
-  ``cachetools.func`` decorators.
+  ``cachetools.func`` decorators (broken since v6.0.0).
 
 - Minor ``cachetools.func`` performance improvements.
 
@@ -75,6 +85,38 @@ v8.0.0 (2026-11-06)
 - Various documentation improvements.
 
 - Various test improvements.
+
+
+v7.3.5 (2026-11-29)
+===================
+
+- Fix recursive calls with the same cache key waiting forever in
+  ``@cached`` and ``@cachedmethod`` with ``condition``, and in the
+  ``cachetools.func`` decorators (broken since v6.0.0).
+
+- Various documentation improvements.
+
+- Various unit test improvements.
+
+
+v7.3.4 (2026-11-25)
+===================
+
+- Minor ``cachetools.func`` performance improvements.
+
+- Minor documentation improvements.
+
+
+v7.3.3 (2026-11-18)
+===================
+
+- Fix deep-copying ``TTLCache`` and ``TLRUCache`` instances whose
+  timer defines ``__deepcopy__``.
+
+- Fix updating ``TTLCache`` and ``TLRUCache`` items while iterating,
+  which skipped or repeated keys.
+
+- Minor ``LRUCache`` performance improvements.
 
 
 v7.3.2 (2026-11-14)
