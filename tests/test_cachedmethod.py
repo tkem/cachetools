@@ -972,12 +972,19 @@ class NoneMethodTest(unittest.TestCase):
     def cache(self, _minsize):
         return None
 
+    def test_none(self):
+        cached = Cached(self.cache(1))
+        with self.assertRaises(TypeError):
+            cached.get(1)
+        self.assertEqual(cached.count, 0)
+
     def test_none_info(self):
         cached = Cached(self.cache(1))
-        wrapper = cached.get_info
-
         with self.assertRaises(TypeError):
-            wrapper.cache_info()
+            cached.get_info(1)
+        with self.assertRaises(TypeError):
+            cached.get_info.cache_info()
+        self.assertEqual(cached.count, 0)
 
 
 class UnboundMethodTest(unittest.TestCase):
