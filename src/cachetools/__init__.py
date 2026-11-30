@@ -543,11 +543,6 @@ class TTLCache(_TimedCache):
         def __reduce__(self):
             return TTLCache._Link, (self.key, self.expires)
 
-        def insert(self, next):
-            self.next = next
-            self.prev = prev = next.prev
-            prev.next = next.prev = self
-
         def unlink(self):
             next = self.next
             prev = self.prev
@@ -593,8 +588,18 @@ class TTLCache(_TimedCache):
         else:
             links.move_to_end(key)
             link.unlink()
+        root = self.__root
+        prev = root.prev
+        if prev is not root and expires < prev.expires:
+            # The timer went backwards.  Since expire() stops at the
+            # first link that has not expired, no item may expire
+            # before one that was set earlier.
+            expires = prev.expires
         link.expires = expires
-        link.insert(self.__root)
+        # Append the link inline, which saves a method call.
+        link.next = root
+        link.prev = prev
+        prev.next = root.prev = link
 
     def __delitem__(self, key, cache_delitem=Cache.__delitem__):
         cache_delitem(self, key)
@@ -617,13 +622,17 @@ class TTLCache(_TimedCache):
     def __copy__(self):
         copy = super().__copy__()
         copy.__root = root = TTLCache._Link()
-        root.prev = root.next = root
         links = {}
+        prev = root
         curr = self.__root.next
         while curr is not self.__root:
             links[curr.key] = link = TTLCache._Link(curr.key, curr.expires)
-            link.insert(root)
+            link.prev = prev
+            prev.next = link
+            prev = link
             curr = curr.next
+        prev.next = root
+        root.prev = prev
         copy.__links = collections.OrderedDict(
             (key, links[key]) for key in self.__links
         )
@@ -632,9 +641,13 @@ class TTLCache(_TimedCache):
     def __setstate__(self, state):
         self.__dict__.update(state)
         root = self.__root
-        root.prev = root.next = root
+        prev = root
         for link in sorted(self.__links.values(), key=lambda obj: obj.expires):
-            link.insert(root)
+            link.prev = prev
+            prev.next = link
+            prev = link
+        prev.next = root
+        root.prev = prev
         self.expire(self.timer())
 
     @property
