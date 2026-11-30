@@ -257,8 +257,9 @@ class TLRUCacheTest(unittest.TestCase, TimedCacheTestMixin[TLRUCache]):
         )
         source[1] = 3
         source[2] = 1
-        source[3] = 2
-        source[1] = 2  # leaves a removed item behind, least recently used is 2
+        source[3] = 1
+        source[3] = 2  # leaves a removed item behind, which expires first
+        source[1] = 2  # leaves another one behind, least recently used is 2
 
         cache = copy.copy(source)
         self.assertEqual(list(source), list(cache))
