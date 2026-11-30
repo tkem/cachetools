@@ -169,7 +169,7 @@ inserted into the cache.
    ``dict(cache.items())``.  Calling ``dict(cache)`` may raise
    :exc:`KeyError` if an item expires while it is being copied.
 
-   .. method:: expire(self, time=None)
+   .. method:: expire(time=None)
 
       Expired items will be removed from a cache lazily, e.g. when
       :meth:`__setitem__` is next called, and therefore may still
@@ -228,7 +228,7 @@ inserted into the cache.
    Copying the items of a :class:`TLRUCache` behaves as described for
    :class:`TTLCache`.
 
-   .. method:: expire(self, time=None)
+   .. method:: expire(time=None)
 
       Expired items will be removed from a cache lazily, e.g. when
       :meth:`__setitem__` is next called, and therefore may still
