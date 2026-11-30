@@ -1,3 +1,16 @@
+v7.3.6 (2026-12-01)
+===================
+
+- Fix ``TTLCache`` raising ``KeyError`` when setting an item after its
+  ``timer`` went backwards (broken since v1.1.4).
+
+- Add the ``Typing :: Typed`` Trove classifier.
+
+- Minor timed cache test improvements.
+
+- Minor documentation improvements.
+
+
 v7.3.5 (2026-11-29)
 ===================
 
