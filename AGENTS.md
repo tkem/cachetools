@@ -32,9 +32,8 @@ coverage is 100 %, except the pre-3.13 `@classmethod` line (`_descriptor.py`) on
   functions in `keys.py` are written out in full. Apply a change to **all** variants.
 - Keep hot paths free of avoidable Python-level calls. Look links and items up with
   `.get()` or test `in` first instead of catching `KeyError` per new key (~50 ns each).
-- Wrapper `__call__` methods, `_Unbound.__call__`, `_MethodDescriptor.__call__` and
-  the key functions take their receiver positional-only (`self, /`), so wrapped
-  callables may take a keyword argument named `self`; keep it that way everywhere.
+- Wrapper, `_Unbound` and `_MethodDescriptor` `__call__` methods and the key functions
+  take `self, /`, so wrapped callables may take a keyword argument named `self` (#451).
 - Stubs: never annotate `self` in an `__init__` overload with class-scoped type
   variables (pyright warns, and `tox` does not fail on warnings, so check for
   `0 warnings`); an overload without `timer` relies on the `_TT` default instead.
@@ -59,6 +58,7 @@ coverage is 100 %, except the pre-3.13 `@classmethod` line (`_descriptor.py`) on
   `__copy__` copies `__dict__` shallowly; each class then copies its own state (#473).
 - Timed caches expire lazily (`__len__`, `__repr__` and `currsize` call `expire()`,
   `clear()` does not); inserts and `popitem()` must too. `__iter__` freezes time: keep.
+  `TTLCache` links stay sorted by `expires`, even if the timer goes backwards (#489).
 - Decorator wrappers are objects, not functions (`@cached` ones copy as themselves);
   `_WrapperBase` runs `update_wrapper()` *before* setting its attributes (stacking).
 - A separate `lock` must be its `condition`'s own (`Condition(lock)`, not checked);

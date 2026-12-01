@@ -24,19 +24,19 @@ review process.
   sections and, when a section is over the limit, Info rows that only restate accepted
   design. Record settled matters under *Maintainer Decisions*. When rewriting a row,
   keep what the maintainer asked it to say.
-- `CHANGELOG.rst` is reviewed, and edited only when the maintainer asks: imperative
-  one-liners with ``double backticks`` and no issue numbers, tagged "(breaking change)",
-  "(potentially breaking change)" or "(broken since vX.Y.Z)", the latter checked against
-  that release's tag. Every `Fix #123` commit and user-visible change needs exactly one
-  entry (look for duplicates after a rebase), with its side effects named; docs-only,
-  test-only and speed-up work is one "Minor/Various ... improvements." line each. Before
-  a release, check that the heading has the date and matches `__version__`. A fix here
-  may also be due on `dev/v7.3.x`, whose released sections are copied in below 8.0.0.
+- `CHANGELOG.rst` is reviewed, too: imperative one-liners with ``double backticks`` and
+  no issue numbers, tagged "(breaking change)", "(potentially breaking change)" or
+  "(broken since vX.Y.Z)", the latter reproduced on that tag, not the one before (1.x
+  needs the `collections` ABC aliases). Every `Fix #123` commit and user-visible change
+  needs exactly one entry (look for duplicates after a rebase), with its side effects
+  named; docs, test and speed-up work is one "Minor/Various ... improvements." line
+  each. Before a release, check that the heading has the date and matches `__version__`.
+  A fix may also be due on `dev/v7.3.x`, whose sections are copied in below 8.0.0.
 - Verify before reporting: probe with scripts, and try a suggested fix as a temporary
-  edit with the whole suite before reporting what it breaks. Write probes as a user
-  would, and run them on the committed tree and the last release, too: a finding caused
-  by unreleased work is fixed in that work, a new check should only reject what failed
-  before, and a change against the last major release belongs in `versionchanged`.
+  edit with the whole suite, timing its worst case too. Write probes as a user would and
+  run them on the last release as well: a finding caused by unreleased work is fixed in
+  that work, a new check should only reject what failed before, and a change against the
+  last major release belongs in `versionchanged`.
 - Measure with `.github/copilot-bench.py`, extending it for any new figure. Before
   calling a moved figure a change, rerun it and the base release in the same session:
   timed-cache hits differ by 20 ns and the 1000-item rows by 15% between processes.
@@ -49,11 +49,11 @@ review process.
   relies on an object being freed.
 - Tests: find gaps by reading the tests against the code and coverage (a fix commit that
   touches no test is one) and confirm each by reverting the code it guards for one run
-  of the whole suite, as a `-k` selection hides other guards; run mutation tests only
-  when asked. A new test must fail without its fix, under a timeout. After a test
-  refactor, compare test names and assertion counts with the base tree, then break a
-  stub on purpose in both and compare pyright's error counts, since tests calling
-  through `Any` or `**kwargs` check no stubs.
+  of the whole suite, as a `-k` selection hides other guards; check a tests-only PR the
+  same way, with and without it. Run mutation tests only when asked. A new test must
+  fail without its fix, under a timeout. After a test refactor, compare assertion counts
+  with the base tree, then break a stub on purpose in both and compare pyright's error
+  counts, since tests calling through `Any` or `**kwargs` check no stubs.
 - Pickle (protocols 2 to 5 only, also with `pickle._Pickler`, #474), copy and deep-copy
   caches in a used state, on the oldest supported Python too, and compare the clones'
   later evictions. Repeat with a timer object (also one defining `__deepcopy__`), a
