@@ -1,5 +1,7 @@
 import unittest
+from collections.abc import Callable
 from threading import Barrier, Condition, Event, Lock, Thread
+from typing import Any, cast
 
 from cachetools import LRUCache, cached, cachedmethod
 
@@ -324,3 +326,42 @@ class ThreadingTest(unittest.TestCase):
         cached_result = next(iter(cache.values()))
         for result in results:
             self.assertIs(result, cached_result)
+
+    def test_cachedmethod_class_call_keyword_receiver(self):
+        import inspect
+        from unittest import mock
+
+        class Cached:
+            @cachedmethod(lambda _: {})
+            def method(self, value):
+                return value
+
+        signature = inspect.signature
+        started = Event()
+        release = Event()
+
+        def blocking_signature(*args, **kwargs):
+            # block only the first caller
+            if not started.is_set():
+                started.set()
+                release.wait(self.TIMEOUT)
+            return signature(*args, **kwargs)
+
+        method = cast(Callable[..., Any], Cached.method)
+        results = []
+
+        def call():
+            results.append(method(self=Cached(), value=1))
+
+        with mock.patch.object(inspect, "signature", blocking_signature):
+            thread = Thread(target=call)
+            thread.start()
+            self.assertTrue(started.wait(self.TIMEOUT))
+            # a concurrent first call must not see a partial receiver name
+            try:
+                self.assertEqual(method(self=Cached(), value=2), 2)
+            finally:
+                release.set()
+                thread.join(self.TIMEOUT)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(results, [1])
