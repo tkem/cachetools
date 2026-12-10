@@ -151,15 +151,19 @@ class _Unbound:
 
     def __pop_receiver(self, kwargs):
         # the receiver may also be passed by keyword, as for a plain function
-        if self.__receiver is None:
+        receiver = self.__receiver
+        if receiver is None:
             import inspect
 
-            self.__receiver = ""
+            # Set the attribute only once the name is known, so a
+            # concurrent first call does not see a partial result.
+            receiver = ""
             try:
                 param = next(iter(inspect.signature(self).parameters.values()))
             except (ValueError, StopIteration):
                 pass  # no signature, or no parameters at all
             else:
                 if param.kind is param.POSITIONAL_OR_KEYWORD:
-                    self.__receiver = param.name
-        return kwargs.pop(self.__receiver, None)
+                    receiver = param.name
+            self.__receiver = receiver
+        return kwargs.pop(receiver, None)
