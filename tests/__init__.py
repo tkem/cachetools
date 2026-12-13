@@ -94,6 +94,10 @@ class CacheTestMixin(SimplifiedTestCaseProtocol, Generic[C]):
         with self.assertRaises(ValueError):
             self.cache(maxsize=-math.inf)
 
+    def test_maxsize_nan(self):
+        with self.assertRaises(ValueError):
+            self.cache(maxsize=math.nan)
+
     def test_maxsize_zero(self):
         cache = self.cache(maxsize=0)
 
@@ -403,6 +407,15 @@ class CacheTestMixin(SimplifiedTestCaseProtocol, Generic[C]):
 
     def test_getsizeof_negative(self):
         cache = self.cache(maxsize=3, getsizeof=lambda x: -1)
+
+        with self.assertRaises(ValueError):
+            cache[1] = 1
+
+        self.assertEqual(0, len(cache))
+        self.assertEqual(0, cache.currsize)
+
+    def test_getsizeof_nan(self):
+        cache = self.cache(maxsize=3, getsizeof=lambda x: math.nan)
 
         with self.assertRaises(ValueError):
             cache[1] = 1

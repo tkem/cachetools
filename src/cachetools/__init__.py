@@ -33,7 +33,7 @@ class Cache(collections.abc.MutableMapping):
     __size = None
 
     def __init__(self, maxsize, getsizeof=None):
-        if maxsize < 0:
+        if not maxsize >= 0:
             raise ValueError("maxsize must be non-negative")
         if getsizeof is not None:
             self.getsizeof = getsizeof
@@ -75,7 +75,7 @@ class Cache(collections.abc.MutableMapping):
             itemsize = self.getsizeof(value)
             if itemsize > maxsize:
                 raise ValueError("value too large")
-            if itemsize < 0:
+            if not itemsize >= 0:
                 raise ValueError("value size must be non-negative")
             if key not in data:
                 diffsize = itemsize
