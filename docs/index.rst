@@ -183,7 +183,10 @@ inserted into the cache.
 
       Expired items will be removed from a cache lazily, e.g. when
       :meth:`__setitem__` is next called, and therefore may still
-      claim memory.  Calling this method removes all items whose
+      claim memory.  A lookup such as ``cache.get(key)`` treats an expired
+      item as missing without removing it.  Reading ``len(cache)`` or
+      ``cache.currsize`` removes expired items before reporting the size.
+      Calling this method removes all items whose
       time-to-live would have expired by `time`, so garbage collection
       is free to reuse their memory.  If `time` is :const:`None`, this
       removes all items that have expired by the current value
