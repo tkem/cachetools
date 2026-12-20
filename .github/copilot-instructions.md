@@ -1,7 +1,6 @@
 # Copilot Instructions for cachetools
 
-Project conventions live in [`AGENTS.md`](../AGENTS.md); this file adds only the code
-review process.
+Conventions live in [`AGENTS.md`](../AGENTS.md); this file adds only the review process.
 
 ## Code Review
 
@@ -10,20 +9,18 @@ review process.
   verified. A review changes nothing; fix only when asked.
 - Findings are tables ordered High, Medium, Low, Info with columns
   `# | Priority | Location | Finding` (no Location outside code and performance),
-  renumbered after changes and cross-referenced as "Code #3".
-  **Resolved issues are removed**, never marked resolved.
-- Run `git status` and `git log` first: the maintainer rebases and amends, so the base,
-  hashes and staged work change between looks. Name the reviewed tree by its base commit
-  (hash, subject, release tag if any) plus "this review commit", and cite no other
-  commit hash: a rebase invalidates it, so name the issue or the release instead. List
-  only interpreters actually run, and say whether Actions ran for the reviewed code.
-  Read a failed job's log, reproduce it with the interpreter version named there, and
-  report it even when that fails.
+  renumbered after changes, cited as "Code #3". **Resolved issues are removed.**
+- Run `git status` and `git log` first: the maintainer rebases and amends, so base,
+  hashes and staged work change. Name the reviewed tree by its base commit (hash,
+  subject, release tag if any) plus "this review commit", and cite no other hash (a
+  rebase invalidates it): name the issue or the release instead. List only interpreters
+  run, and say if Actions ran for the reviewed code. Read a failed job's log, reproduce
+  it with the interpreter version named there, and report it even when that fails.
 - Keep it brief: under 100 lines, at most ten rows per section, one or two sentences per
   row, numbers only where they decide something, current snapshot only. Drop "no issues"
-  sections and, when a section is over the limit, Info rows that only restate accepted
-  design. Record settled matters under *Maintainer Decisions*. When rewriting a row,
-  keep what the maintainer asked it to say.
+  sections and, when the file or a section is over its limit, Info rows that only
+  restate accepted design. Record settled matters under *Maintainer Decisions*. When
+  rewriting a row, keep what the maintainer asked it to say.
 - `CHANGELOG.rst` is reviewed, too: imperative one-liners with ``double backticks`` and
   no issue numbers, tagged "(breaking change)", "(potentially breaking change)" or
   "(broken since vX.Y.Z)", the latter reproduced on that tag, not the one before (1.x
@@ -41,12 +38,11 @@ review process.
   calling a moved figure a change, rerun it and the base release in the same session:
   timed-cache hits differ by 20 ns and the 1000-item rows by 15% between processes.
   After a speed-up, re-measure its rows (best of three runs) and date them.
-- Caches: record state with `list(cache)`, since `items()` and `values()` count as a use
-  of every item. That only changes `LRUCache` in practice, so say which classes a
-  finding really affects. Modify caches while iterating over them. Probe timed caches
-  with a timer advancing on each call, every reader of the mapping protocol
-  (`dict(cache)`, `update(cache)`, `values()`) with the real clock, and on PyPy whatever
-  relies on an object being freed.
+- Caches: record state with `list(cache)`, as `items()` and `values()` count as a use of
+  every item. Only `LRUCache` changes in practice: say which classes a finding affects.
+  Modify caches while iterating over them. Probe timed caches with a timer advancing on
+  each call, every reader of the mapping protocol (`dict(cache)`, `update(cache)`,
+  `values()`) with the real clock, and on PyPy whatever relies on an object being freed.
 - Tests: find gaps by reading the tests against the code and coverage (a fix commit that
   touches no test is one) and confirm each by reverting the code it guards for one run
   of the whole suite, as a `-k` selection hides other guards; check a tests-only PR the
@@ -59,9 +55,12 @@ review process.
   later evictions. Repeat with a timer object (also one defining `__deepcopy__`), a
   bound-method `getsizeof` and subclass attributes. When a fix touches pickled state,
   load the previous release's pickles with it and the reverse.
-- Probe decorators with awkward callables: a `functools.partial` (no `__qualname__`), a
-  parameter named `self`, decorators stacked above and below (wrappers, `@override`,
-  `@classmethod`). Probe races with a `Barrier` at `sys.setswitchinterval(1e-6)`.
+- Probe decorators with a `functools.partial` (no `__qualname__`), a parameter named
+  `self`, stacking above and below (wrappers, `@override`, `@classmethod`, PyPy's Python
+  `lru_cache`), and races behind a `Barrier` at `sys.setswitchinterval(1e-6)`.
+- Async tests mirror the sync ones; one that fails is skipped with a `FIXME` reason once
+  it fails unskipped and passes with a temporary fix. Probe `gather()` on one key, a
+  sync function, `inspect.iscoroutinefunction()` and `create_task()` under pyright.
 - List issues and PRs since the last review, closed ones too (GitHub API, `issues`
   with `state=all&since=<date>`), and verify each in three steps: the mechanism in the
   code, the reporter's script on the interpreters at hand (say if the reported one is
@@ -79,9 +78,8 @@ review process.
   the `# type: ignore` comments for one run to see what each one hides.
 - Mark whatever could not be verified where it stands ("unmeasured", "not run on 3.13")
   and say why. Never state an unchecked claim as fact, not even that a file is missing.
-- This file and the review differ per branch; after a rebase onto a release, make sure
-  both are still this branch's versions, and check `git stash list` and the last commit
-  for findings another session dropped without a fix.
+- This file and the review differ per branch: after a rebase, check that both are still
+  this branch's, and `git stash list` and the last commit for findings dropped unfixed.
 
 ## Maintainer Decisions (do not re-raise)
 
@@ -98,3 +96,5 @@ review process.
   problematic is only PyPy, where the freeze lasts until the iterator is collected.
 - `cachedmethod` checks only `callable(method)`: `staticmethod` objects pass, and
   neither messages nor docs name static methods. `@cached` has no such check for now.
+- `cachetools.aio`: `lock` and `condition` are TBD (marked in the code, stub and tests);
+  report what concurrent calls do instead. `@acached` gets no `test_self_keyword`.

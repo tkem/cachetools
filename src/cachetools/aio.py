@@ -7,7 +7,8 @@ __all__ = ("acached", "acachedmethod")
 from . import CacheInfo, keys
 
 
-# require to pass "info" as kwargs for now for future extensions
+# TBD: The "lock" and "condition" parameters are not supported yet.
+# Require to pass "info" as kwargs for now for future extensions.
 def acached(cache, key=keys.hashkey, *, info=False):
     """Decorator to wrap a coroutine with a memoizing callable that
     saves results in a cache.
@@ -25,7 +26,8 @@ def acached(cache, key=keys.hashkey, *, info=False):
     return decorator
 
 
-# require to pass "info" as kwargs for now for future extensions
+# TBD: The "lock" and "condition" parameters are not supported yet.
+# Require to pass "info" as kwargs for now for future extensions.
 def acachedmethod(cache, key=keys.methodkey, *, info=False):
     """Decorator to wrap an async method with a memoizing callable
     that saves results in a cache.

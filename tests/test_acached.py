@@ -6,6 +6,9 @@ import cachetools.keys
 
 from . import SimplifiedTestCaseProtocol
 
+# TBD: The "lock" and "condition" parameters are not supported by the
+# asynchronous decorators yet, so their tests are still missing here.
+
 
 class AsyncDecoratorTestMixin(SimplifiedTestCaseProtocol):
     def cache(self, minsize):
@@ -82,6 +85,8 @@ class AsyncDecoratorTestMixin(SimplifiedTestCaseProtocol):
         wrapper = cachetools.aio.acached(cache)(self.func)
 
         self.assertEqual(wrapper.__wrapped__, self.func)
+        self.assertEqual(wrapper.__name__, "func")
+        self.assertEqual(wrapper.__qualname__, "AsyncDecoratorTestMixin.func")
 
         self.assertEqual(len(cache), 0)
         self.assertEqual(await wrapper.__wrapped__(0), 0)
@@ -98,6 +103,12 @@ class AsyncDecoratorTestMixin(SimplifiedTestCaseProtocol):
         self.assertIs(wrapper.cache, cache)
         self.assertIs(wrapper.cache_key, cachetools.keys.hashkey)
         self.assertFalse(hasattr(wrapper, "cache_info"))
+
+    @unittest.skip("FIXME: wrappers are functions without a repr of their own")
+    async def test_decorator_repr(self):
+        for info in (False, True):
+            wrapper = cachetools.aio.acached(self.cache(2), info=info)(self.func)
+            self.assertEqual(repr(wrapper), f"<cached {self.func!r}>")
 
     async def test_decorator_clear(self):
         cache = self.cache(2)
@@ -126,6 +137,22 @@ class AsyncCacheTest(unittest.IsolatedAsyncioTestCase, AsyncDecoratorTestMixin):
         self.assertEqual(len(cache), 0)
         self.assertEqual(wrapper.cache_info(), (0, 0, 2, 0))
 
+    @unittest.skip("FIXME: the inner wrapper's attributes override the outer ones")
+    async def test_stacked_decorators(self):
+        inner_cache = self.cache(2)
+        outer_cache = self.cache(2)
+        inner_wrapper = cachetools.aio.acached(inner_cache, info=True)(self.func)
+        outer_wrapper = cachetools.aio.acached(outer_cache, info=True)(inner_wrapper)
+        self.assertIs(outer_wrapper.__wrapped__, inner_wrapper)
+        self.assertIs(outer_wrapper.cache, outer_cache)
+        self.assertEqual(await outer_wrapper(0), 0)
+        self.assertEqual(await outer_wrapper(0), 0)
+        self.assertEqual(outer_wrapper.cache_info(), (1, 1, 2, 1))
+        self.assertEqual(inner_wrapper.cache_info(), (0, 1, 2, 1))
+        outer_wrapper.cache_clear()
+        self.assertEqual(len(outer_cache), 0)
+        self.assertEqual(len(inner_cache), 1)
+
     async def test_zero_size_cache_decorator(self):
         cache = self.cache(0)
         wrapper = cachetools.aio.acached(cache)(self.func)
@@ -141,6 +168,64 @@ class AsyncCacheTest(unittest.IsolatedAsyncioTestCase, AsyncDecoratorTestMixin):
         self.assertEqual(wrapper.cache_info(), (0, 0, 0, 0))
         self.assertEqual(await wrapper(0), 0)
         self.assertEqual(wrapper.cache_info(), (0, 1, 0, 0))
+
+    async def test_decorator_method(self):
+        """Though it is not encouraged, like functools.lru_cache, the
+        @acached decorator may be used on methods, too.
+
+        """
+
+        cache = self.cache(2)
+
+        class Cached:
+            @cachetools.aio.acached(cache, key=cachetools.keys.methodkey)
+            async def get(self, value: int) -> int:
+                return value
+
+            @cachetools.aio.acached(
+                self.cache(2), key=cachetools.keys.methodkey, info=True
+            )
+            async def get_info(self, value):
+                return value
+
+            @staticmethod
+            @cachetools.aio.acached(self.cache(2))
+            async def get_static(value: int) -> int:
+                return value
+
+        cached = Cached()
+        self.assertEqual(await cached.get(1), 1)
+        self.assertEqual(await Cached.get(cached, 1), 1)
+        self.assertEqual(len(cache), 1)
+        cached.get.cache_clear()
+        self.assertEqual(len(cache), 0)
+
+        self.assertEqual(await cached.get_info(1), 1)
+        self.assertEqual(await cached.get_info(1), 1)
+        self.assertEqual(await Cached.get_info(cached, 1), 1)
+        self.assertEqual(cached.get_info.cache_info(), (2, 1, 2, 1))
+        self.assertEqual(Cached.get_info.cache_info(), (2, 1, 2, 1))
+        cached.get_info.cache_clear()
+        self.assertEqual(cached.get_info.cache_info(), (0, 0, 2, 0))
+        self.assertEqual(Cached.get_info.cache_info(), (0, 0, 2, 0))
+
+        self.assertEqual(await cached.get_static(1), 1)
+        self.assertEqual(await Cached.get_static(1), 1)
+
+    async def test_autospec(self):
+        import unittest.mock
+
+        class Cached:
+            @cachetools.aio.acached(self.cache(2))
+            async def get(self, value):
+                return value
+
+        mock = unittest.mock.create_autospec(Cached, instance=True)
+        mock.get.return_value = 42
+        self.assertEqual(await mock.get(1), 42)
+        mock.get.assert_called_with(1)
+        self.assertEqual(await mock.get(value=1), 42)
+        mock.get.assert_called_with(value=1)
 
 
 class AsyncDictTest(unittest.IsolatedAsyncioTestCase, AsyncDecoratorTestMixin):
@@ -218,3 +303,77 @@ class AsyncInvalidCacheTest(unittest.IsolatedAsyncioTestCase):
         # passing cache=None is no longer supported since v8.0.0
         with self.assertRaisesRegex(TypeError, "None"):
             cachetools.aio.acached(None, info=True)  # type: ignore
+
+    async def test_decorator_info_no_len(self):
+        # caches that are not Cache instances must support len() with info=True
+        class NoLenCache:
+            def __init__(self):
+                self.data = {}
+
+            def __getitem__(self, key):
+                return self.data[key]
+
+            def __setitem__(self, key, value):
+                self.data[key] = value
+
+            def clear(self):
+                self.data.clear()
+
+        cache = NoLenCache()
+        wrapper = cachetools.aio.acached(cache, info=True)(self.func)  # type: ignore
+        self.assertEqual(await wrapper(0), (0,))
+        self.assertEqual(await wrapper(0), (0,))
+        self.assertEqual(cache.data, {(0,): (0,)})
+        with self.assertRaisesRegex(TypeError, "len"):
+            wrapper.cache_info()
+        wrapper.cache_clear()
+        self.assertEqual(cache.data, {})
+
+
+class AsyncPickleTest(unittest.IsolatedAsyncioTestCase):
+    # wrappers are pickled by qualified name, so they must be reachable
+    # via attribute lookup from module level
+
+    @staticmethod
+    @cachetools.aio.acached(cachetools.LRUCache(maxsize=2), info=True)
+    async def pickled_func(n):
+        return n
+
+    @staticmethod
+    async def parse_int(value, base=10):
+        return int(value, base)
+
+    class Pickled:
+        @cachetools.aio.acached(cachetools.LRUCache(maxsize=2))
+        async def method(self, n):
+            return n
+
+    async def test_pickle(self):
+        import pickle
+
+        func = self.pickled_func
+        self.assertIs(pickle.loads(pickle.dumps(func)), func)
+
+    async def test_pickle_method(self):
+        import pickle
+
+        method = self.Pickled.method
+        self.assertIs(pickle.loads(pickle.dumps(method)), method)
+
+    async def test_copy(self):
+        import copy
+
+        func = self.pickled_func
+        self.assertIs(copy.copy(func), func)
+        self.assertIs(copy.deepcopy(func), func)
+
+    async def test_copy_partial(self):
+        import copy
+        import functools
+
+        # a partial object has no __qualname__ to be copied by reference with
+        partial = functools.partial(self.parse_int, base=2)
+        func = cachetools.aio.acached(cachetools.LRUCache(maxsize=2))(partial)
+        self.assertIs(copy.copy(func), func)
+        self.assertIs(copy.deepcopy(func), func)
+        self.assertEqual(await func("101"), 5)

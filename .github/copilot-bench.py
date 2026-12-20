@@ -11,11 +11,14 @@ of the previous release:
 
 import copy
 import functools
+import gc
 import itertools
 import threading
+import time
 import timeit
 
 import cachetools
+import cachetools.aio
 import cachetools.func
 from cachetools.keys import hashkey, typedkey
 
@@ -27,6 +30,26 @@ MISS = "try:\n    c[-1]\nexcept KeyError:\n    pass"
 
 def best(stmt, number=200000, **names):
     times = timeit.repeat(stmt, globals=names, number=number, repeat=7)
+    return round(min(times) / number * 1e9)
+
+
+def abest(loop, *args, number=200000):
+    # Like best(), for a coroutine function that awaits the measured
+    # call once per item.  None of the measured coroutines suspends,
+    # so the loop runs without an event loop.
+    times = []
+    gc.disable()
+    try:
+        for _ in range(7):
+            coro = loop(itertools.repeat(None, number), *args)
+            start = time.perf_counter()
+            try:
+                coro.send(None)
+            except StopIteration:
+                pass
+            times.append(time.perf_counter() - start)
+    finally:
+        gc.enable()
     return round(min(times) / number * 1e9)
 
 
@@ -169,6 +192,58 @@ def bench_methods():
     report("M(cache).method(1)", best("M(cache).method(1)", M=M, cache=cache))
 
 
+def amethod_class(**kwargs):
+    class M:
+        def __init__(self, cache):
+            self.cache = cache
+
+        @cachetools.aio.acachedmethod(lambda self: self.cache, **kwargs)
+        async def method(self, x):
+            return x
+
+    return M
+
+
+async def call_hit(it, f):
+    for _ in it:
+        await f(1)
+
+
+async def call_miss(it, f):
+    for _ in it:
+        await f(nxt())
+
+
+async def method_hit(it, obj):
+    for _ in it:
+        await obj.method(1)
+
+
+async def method_miss(it, obj):
+    for _ in it:
+        await obj.method(nxt())
+
+
+def bench_async():
+    print("%-36s" % "async decorator call" + "    hit   miss (evicting)")
+
+    async def plain(x):
+        return x
+
+    report("async def, undecorated", abest(call_hit, plain))
+    for label, kwargs in (("", {}), ("(info=True)", {"info": True})):
+        f = cachetools.aio.acached(cachetools.LRUCache(1024), **kwargs)(plain)
+        abest(call_miss, f, number=1024)  # fill the cache
+        report("@acached" + label, abest(call_hit, f), abest(call_miss, f))
+        obj = amethod_class(**kwargs)(cachetools.LRUCache(1024))
+        abest(method_miss, obj, number=1024)  # fill the cache
+        report(
+            "@acachedmethod" + label,
+            abest(method_hit, obj),
+            abest(method_miss, obj),
+        )
+
+
 def bench_lfu():
     c = filled(cachetools.LFUCache(100))
     cyc = itertools.cycle(range(100)).__next__
@@ -210,6 +285,8 @@ if __name__ == "__main__":
     print()
     bench_functions()
     bench_methods()
+    print()
+    bench_async()
     print()
     bench_lfu()
     print()
