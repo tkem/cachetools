@@ -37,6 +37,26 @@ class LRUCacheTest(unittest.TestCase, CacheTestMixin[LRUCache]):
         self.assertEqual(cache[5], 5)
         self.assertNotIn(2, cache)
 
+    def test_lru_items_values_eviction_order(self):
+        # iterating items() or values() retrieves every item in
+        # insertion order, so it leaves the cache discarding items
+        # in insertion order, whatever was used most recently before
+        for view in ("items", "values"):
+            with self.subTest(view=view):
+                cache = LRUCache[int, int](maxsize=3)
+
+                cache[1] = 10
+                cache[2] = 20
+                cache[3] = 30
+                cache[1]  # 1 is now most recently used
+
+                list(getattr(cache, view)())
+
+                self.assertEqual(
+                    [(1, 10), (2, 20), (3, 30)],
+                    [cache.popitem() for _ in range(3)],
+                )
+
     def test_lru_update_existing(self):
         cache = LRUCache[int, int | str](maxsize=2)
 
