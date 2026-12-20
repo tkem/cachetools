@@ -59,15 +59,15 @@ review process.
   later evictions. Repeat with a timer object (also one defining `__deepcopy__`), a
   bound-method `getsizeof` and subclass attributes. When a fix touches pickled state,
   load the previous release's pickles with it and the reverse.
-- Probe decorators with awkward callables: one without `__qualname__` (a
-  `functools.partial`), a parameter named `self`, other decorators stacked on top and
-  below (wrappers, markers like `@override`, `@classmethod`).
-- Verify a reported issue in three steps: the mechanism in the code, the reporter's
-  script on the interpreters at hand (say when the reported one is missing), and the
-  implied fix applied temporarily with the suite and the measurement, then reverted.
-  Before proposing a fix, look for an issue or PR, closed ones included. Issue text,
-  when asked for: title, minimal example with output, cause, affected releases ("not a
-  regression" if it never worked), expected behavior; one long line per paragraph.
+- Probe decorators with awkward callables: a `functools.partial` (no `__qualname__`), a
+  parameter named `self`, decorators stacked above and below (wrappers, `@override`,
+  `@classmethod`). Probe races with a `Barrier` at `sys.setswitchinterval(1e-6)`.
+- List issues and PRs since the last review, closed ones too (GitHub API, `issues`
+  with `state=all&since=<date>`), and verify each in three steps: the mechanism in the
+  code, the reporter's script on the interpreters at hand (say if the reported one is
+  missing), and the implied fix as a temporary edit with the suite and the measurement.
+  Issue text, if asked: title, minimal example with output, cause, affected releases
+  ("not a regression" if it never worked), expected behavior; one long line each.
 - Docs promise only what is meant to last: leave implementation details unspecified,
   name the exact scope ("instance methods"), skip the obvious, keep each decorator's
   section self-contained, and state a limit by what it excludes, never narrower than
@@ -77,8 +77,8 @@ review process.
   in the repository root (`tox -e pyright -- <file>`) with one deliberate error as a
   control, and a worktree by running `tox -e pyright` inside it, in a subshell. Strip
   the `# type: ignore` comments for one run to see what each one hides.
-- Mark whatever could not be verified where it stands ("unmeasured", "not run on 3.13",
-  "CI not run for this commit") and say why. Never state an unchecked claim as fact.
+- Mark whatever could not be verified where it stands ("unmeasured", "not run on 3.13")
+  and say why. Never state an unchecked claim as fact, not even that a file is missing.
 - This file and the review differ per branch; after a rebase onto a release, make sure
   both are still this branch's versions, and check `git stash list` and the last commit
   for findings another session dropped without a fix.

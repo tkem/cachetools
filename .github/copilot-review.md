@@ -1,21 +1,22 @@
 # Code Review — cachetools 8.0.5
 
-**Date:** 2026-12-01, `__version__` 8.0.5, changelog dated 2026-12-01
-**Reviewed:** `develop` at `b8a9bd9` "Prepare v8.0.5.", tagged `v8.0.5` (six commits on
-`master`: the #489 fix, tests, docs, package metadata and the release preparation), plus
-this review commit.
+**Date:** 2026-12-20, `__version__` 8.0.5, changelog dated 2026-12-01
+**Reviewed:** `develop` at `b8a9bd9` "Prepare v8.0.5.", tagged `v8.0.5`, plus the review
+commits; `master` is level with `develop`. Of the reports since, #490 and #493 are
+verified below; PRs #491 (closed) and #492 (docs) were not reviewed.
 
 **CI status:** `tox -p auto` passes on CPython 3.14.4 (500 tests, pyright 0 errors, 0
 warnings), `py` on 3.11.15 and 3.12.13; PyPy and 3.13 not run here. Actions is green for
-`b8a9bd9`, both the branch and the tag push (3.11–3.15, 3.13t–3.15t, PyPy 3.11).
+`b8a9bd9` and for the last review commit on `master` (3.11–3.15, 3.13t–3.15t, PyPy 3.11).
 **Coverage:** 100% on 3.11 and 3.12; 3.14 lacks `_descriptor.py:36`.
 
 ## Code — Potential Issues
 
 | # | Priority | Location | Finding |
 |---|----------|----------|---------|
-| 1 | Info | `Cache` (inherited `items()` / `values()`) | Iterating either view (or `dict(cache)`, or comparing caches with `==`) reads through `__getitem__` and counts as a use of every item; `keys()`, `in` and `repr()` do not. In practice only `LRUCache` is affected (it then evicts in insertion order, as documented): `TTLCache` and `TLRUCache` only while they evict by least recent use, `LFUCache` only in ties, the other classes not at all; reading without counting as a use would be a potentially breaking change. |
-| 2 | Info | `_decorator.py:72, 191` via `@cachedmethod` | Pending keys are tracked per instance wrapper, not per cache or condition, so sharing both does not prevent duplicate work. An event-controlled probe with deliberately colliding keys and different results returned both values and left the last writer's result cached. |
+| 1 | Low | `_descriptor.py` `_Unbound.__pop_receiver` | The receiver's name is set to `""` before the signature is read, so concurrent first calls of `Cls.method(self=obj)` can raise `TypeError` ("without an instance"). With eight threads behind a barrier, 84 of 300 rounds failed at a 1 µs switch interval on 3.14 (102 on 3.11), none of 2000 at the default; free-threaded builds not run. Reported with open PR #490, whose fix was not reviewed here. |
+| 2 | Info | `Cache` (inherited `items()` / `values()`) | Iterating either view (or `dict(cache)`, or comparing caches with `==`) reads through `__getitem__` and counts as a use of every item; `keys()`, `in` and `repr()` do not. In practice only `LRUCache` is affected (it then evicts in insertion order, as documented): `TTLCache` and `TLRUCache` only while they evict by least recent use, `LFUCache` only in ties, the other classes not at all; reading without counting as a use would be a potentially breaking change. |
+| 3 | Info | `_decorator.py:72, 191` via `@cachedmethod` | Pending keys are tracked per instance wrapper, not per cache or condition, so sharing both does not prevent duplicate work. An event-controlled probe with deliberately colliding keys and different results returned both values and left the last writer's result cached. |
 
 ## Performance
 
@@ -81,9 +82,10 @@ and contains figures vary by 20 ns between processes.
 
 | # | Priority | Finding |
 |---|----------|---------|
-| 1 | Info | `test_self_keyword` (#451) covers the default `@cached` and `@cachedmethod` wrappers and the class call only, not the lock, condition and `info` variants. |
-| 2 | Info | The pickle tests cover protocols 2 to 5 with the C pickler only, which without the #474 fix fails on 3.11 alone (checked by removing it for one run on 3.11 and 3.14). Elsewhere only the deep-copy arms guard it (`test_lfu_copy_use_counts`, `TTLCacheTest.test_deepcopy_maxsize`). Pickling with `pickle._Pickler` as well fails without the fix on 3.14, too. |
-| 3 | Info | The timed tests build caches through the `cache()` factories, which pass `**kwargs`: with the constructor keywords renamed in the stub, pyright reports 18 errors in `tests/` against 46 at 8.0.3. Every keyword is still caught, but each `getsizeof` keyword by a single test line; renamed methods and properties are caught more often than at 8.0.3 (26 against 17, and 85 against 64). |
+| 1 | Low | No test guards the documented `LRUCache` behavior that iterating `items()` or `values()` leaves it discarding in insertion order (#493, open PR #494): with both views reading the data directly for one run, only `test_timed_iter_atomic` fails, for `TTLCache` and `TLRUCache`. |
+| 2 | Info | `test_self_keyword` (#451) covers the default `@cached` and `@cachedmethod` wrappers and the class call only, not the lock, condition and `info` variants. |
+| 3 | Info | The pickle tests cover protocols 2 to 5 with the C pickler only, which without the #474 fix fails on 3.11 alone (checked by removing it for one run on 3.11 and 3.14). Elsewhere only the deep-copy arms guard it (`test_lfu_copy_use_counts`, `TTLCacheTest.test_deepcopy_maxsize`). Pickling with `pickle._Pickler` as well fails without the fix on 3.14, too. |
+| 4 | Info | The timed tests build caches through the `cache()` factories, which pass `**kwargs`: with the constructor keywords renamed in the stub, pyright reports 18 errors in `tests/` against 46 at 8.0.3. Every keyword is still caught, but each `getsizeof` keyword by a single test line; renamed methods and properties are caught more often than at 8.0.3 (26 against 17, and 85 against 64). |
 
 ## Docs (`docs/index.rst`)
 

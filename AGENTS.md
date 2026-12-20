@@ -3,8 +3,8 @@
 Memoizing collections and decorators, including `functools.lru_cache` variants. Pure
 Python ≥ 3.11, no runtime dependencies, `src/` layout, inline type stubs (`*.pyi`,
 `py.typed`). Single maintainer; `master` is the release branch, `develop` prepares the
-next release, rebased onto `master`, and `dev/vX.Y.x` branches maintain older series
-with fixes picked from `master`. Code reviews follow `.github/copilot-instructions.md`.
+next release, rebased onto `master`, `dev/vX.Y.x` branches maintain older series with
+picked fixes, `wip/*` hold unfinished work. Reviews: `.github/copilot-instructions.md`.
 
 ## Commands
 
@@ -35,8 +35,8 @@ coverage is 100 %, except the pre-3.13 `@classmethod` line (`_descriptor.py`) on
 - Wrapper, `_Unbound` and `_MethodDescriptor` `__call__` methods and the key functions
   take `self, /`, so wrapped callables may take a keyword argument named `self` (#451).
 - Stubs: never annotate `self` in an `__init__` overload with class-scoped type
-  variables (pyright warns, and `tox` does not fail on warnings, so check for
-  `0 warnings`); an overload without `timer` relies on the `_TT` default instead.
+  variables (pyright only warns: check for `0 warnings`); rely on the `_TT` default.
+  Private helpers (`CacheInfo._make_info`) stay out, `reportAttributeAccessIssue` off.
 - Unsupported use raises `TypeError`, at decoration time where it shows, else before
   anything is cached (`from None`); a store failing with `ValueError` returns the value.
 - Docs (`docs/index.rst`, doctested): wrap prose at column 70, two spaces after a
