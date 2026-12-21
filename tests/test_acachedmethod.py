@@ -145,7 +145,6 @@ class AsyncMethodDecoratorTestMixin(SimplifiedTestCaseProtocol):
         self.assertEqual(cached.get_info.cache_key(42), keys.methodkey(cached, 42))
         self.assertTrue(hasattr(cached.get_info, "cache_info"))
 
-    @unittest.skip("FIXME: instance wrappers have no repr of their own")
     async def test_decorator_repr(self):
         cached = Cached(self.cache(2))
         obj = object.__repr__(cached)
@@ -778,7 +777,6 @@ class UnboundMethodTest(unittest.IsolatedAsyncioTestCase):
         self.assertIs(cached.alias, cached.get)
         self.assertEqual(len(cached.cache), 1)
 
-    @unittest.skip("FIXME: create_autospec returns AsyncMock for async _functions_")
     async def test_autospec(self):
         import unittest.mock
 
@@ -844,7 +842,6 @@ class DecoratedMethodTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await decorated.get_outer(42), 42)
         self.assertEqual(decorated.cache, {(42,): 42})
 
-    @unittest.skip("FIXME: the decorated method is not checked to be callable")
     async def test_inner_decorator(self):
         async def method(self, value):
             return 42

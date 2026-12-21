@@ -1,10 +1,25 @@
 """Asynchronous function decorator helpers."""
 
-# pyright: reportFunctionMemberAccess=false
+# pyright: reportArgumentType=false, reportAttributeAccessIssue=false
 
 __all__ = ()
 
 import functools
+import types
+
+from ._decorator import _AsyncBasicMixin, _AsyncInfoMixin
+
+try:
+    from inspect import markcoroutinefunction
+except ImportError:  # pragma: no cover
+    # Python 3.11 only provides the marker checked by
+    # asyncio.iscoroutinefunction(), e.g. in unittest.mock.
+    def markcoroutinefunction(func):
+        from asyncio import coroutines
+
+        func._is_coroutine = coroutines._is_coroutine
+        return func
+
 
 # TODO: How to handle cache stampede issues?
 #
@@ -17,61 +32,51 @@ import functools
 # of keys, similar to how this is implemendted in @cachedmethod.
 
 
-def _acache_info(func, cache, key, info):
-    hits = misses = 0
+class _AsyncWrapperBase:
+    """Asynchronous wrapper base class providing the public cache attributes."""
 
-    async def wrapper(*args, **kwargs):
-        nonlocal hits, misses
-        k = key(*args, **kwargs)
-        try:
-            result = cache[k]
-            hits += 1
-            return result
-        except KeyError:
-            misses += 1
-        v = await func(*args, **kwargs)
-        try:
-            cache[k] = v
-        except ValueError:
-            pass  # value too large
-        return v
+    def __init__(self, func, cache, key):
+        # Update first, so func.__dict__ cannot override wrapper state,
+        # e.g. when stacking decorators.
+        functools.update_wrapper(self, func)
+        self.cache = cache
+        self.cache_key = key
+        # Wrappers are objects, not functions, so they have to be marked
+        # for inspect.iscoroutinefunction() to return true.
+        markcoroutinefunction(self)
 
-    def cache_clear():
-        nonlocal hits, misses
-        cache.clear()
-        hits = misses = 0
+    # descriptor, copy and pickle support as for functools.lru_cache (C version)
+    def __get__(self, obj, objtype=None):
+        return self if obj is None else types.MethodType(self, obj)
 
-    def cache_info():
-        return info(cache, hits, misses)
+    def __copy__(self):
+        return self
 
-    wrapper.cache_clear = cache_clear
-    wrapper.cache_info = cache_info
-    return wrapper
+    def __deepcopy__(self, memo):
+        return self
+
+    def __reduce__(self):
+        return self.__qualname__
+
+    def __repr__(self):
+        return f"<cached {self.__wrapped__!r}>"
 
 
-def _acache(func, cache, key):
-    async def wrapper(*args, **kwargs):
-        k = key(*args, **kwargs)
-        try:
-            return cache[k]
-        except KeyError:
-            pass  # key not found
-        v = await func(*args, **kwargs)
-        try:
-            cache[k] = v
-        except ValueError:
-            pass  # value too large
-        return v
+class _AsyncBasicWrapper(_AsyncWrapperBase, _AsyncBasicMixin):
+    def __init__(self, func, cache, key):
+        _AsyncWrapperBase.__init__(self, func, cache, key)
+        _AsyncBasicMixin.__init__(self, func)
 
-    wrapper.cache_clear = lambda: cache.clear()
-    return wrapper
+
+class _AsyncInfoWrapper(_AsyncWrapperBase, _AsyncInfoMixin):
+    def __init__(self, func, cache, key, info):
+        _AsyncWrapperBase.__init__(self, func, cache, key)
+        _AsyncInfoMixin.__init__(self, func, info)
 
 
 def _wrapper(func, cache, key, info=None):
     if info is not None:
-        wrapper = _acache_info(func, cache, key, info)
+        wrapper = _AsyncInfoWrapper(func, cache, key, info)
     else:
-        wrapper = _acache(func, cache, key)
-    wrapper.cache = cache
-    wrapper.cache_key = key
-    return functools.update_wrapper(wrapper, func)
+        wrapper = _AsyncBasicWrapper(func, cache, key)
+    return wrapper

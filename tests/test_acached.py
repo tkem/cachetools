@@ -104,7 +104,6 @@ class AsyncDecoratorTestMixin(SimplifiedTestCaseProtocol):
         self.assertIs(wrapper.cache_key, cachetools.keys.hashkey)
         self.assertFalse(hasattr(wrapper, "cache_info"))
 
-    @unittest.skip("FIXME: wrappers are functions without a repr of their own")
     async def test_decorator_repr(self):
         for info in (False, True):
             wrapper = cachetools.aio.acached(self.cache(2), info=info)(self.func)
@@ -137,7 +136,6 @@ class AsyncCacheTest(unittest.IsolatedAsyncioTestCase, AsyncDecoratorTestMixin):
         self.assertEqual(len(cache), 0)
         self.assertEqual(wrapper.cache_info(), (0, 0, 2, 0))
 
-    @unittest.skip("FIXME: the inner wrapper's attributes override the outer ones")
     async def test_stacked_decorators(self):
         inner_cache = self.cache(2)
         outer_cache = self.cache(2)

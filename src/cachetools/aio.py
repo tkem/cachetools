@@ -39,6 +39,12 @@ def acachedmethod(cache, key=keys.methodkey, *, info=False):
         raise TypeError("cache must be callable")
 
     def decorator(method):
+        if not callable(method):
+            raise TypeError(
+                f"Cannot decorate {type(method).__name__!r} object with "
+                "@acachedmethod: decorating class methods or properties is "
+                "not supported"
+            )
         # FIXME: assert method is awaitable?
         make_info = CacheInfo._make_info if info else None
         return _wrapper(method, cache, key, make_info)

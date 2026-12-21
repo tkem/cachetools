@@ -237,3 +237,57 @@ class _ConditionInfoMixin:
     def cache_info(self):
         with self.cache_lock:
             return self.__info(self.cache, self.__hits, self.__misses)
+
+
+class _AsyncBasicMixin:
+    def __init__(self, func):
+        self.__func = func
+
+    async def __call__(self, /, *args, **kwargs):
+        cache = self.cache
+        key = self.cache_key(*args, **kwargs)
+
+        try:
+            return cache[key]
+        except KeyError:
+            pass  # key not found
+        val = await self.__func(*args, **kwargs)
+        try:
+            cache[key] = val
+        except ValueError:
+            pass  # value too large
+        return val
+
+    def cache_clear(self):
+        self.cache.clear()
+
+
+class _AsyncInfoMixin:
+    def __init__(self, func, info):
+        self.__func = func
+        self.__info = info
+        self.__hits = self.__misses = 0
+
+    async def __call__(self, /, *args, **kwargs):
+        cache = self.cache
+        key = self.cache_key(*args, **kwargs)
+
+        try:
+            result = cache[key]
+            self.__hits += 1
+            return result
+        except KeyError:
+            self.__misses += 1
+        val = await self.__func(*args, **kwargs)
+        try:
+            cache[key] = val
+        except ValueError:
+            pass  # value too large
+        return val
+
+    def cache_clear(self):
+        self.cache.clear()
+        self.__hits = self.__misses = 0
+
+    def cache_info(self):
+        return self.__info(self.cache, self.__hits, self.__misses)
