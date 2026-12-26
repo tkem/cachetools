@@ -460,8 +460,14 @@ class _TimedCache(Cache):
             self.__nesting += 1
             return time
 
-        def __exit__(self, *exc):
+        def __exit__(self, exc_type, exc_value, traceback):
             self.__nesting -= 1
+
+        def _refresh(self):
+            # Same as __exit__() followed by __enter__(), in one call.
+            if self.__nesting == 1:
+                self.__time = self.__timer()
+            return self.__time
 
         def __copy__(self):
             return _TimedCache._Timer(self.__timer)
@@ -612,10 +618,22 @@ class TTLCache(_TimedCache):
         # Iterate over a snapshot of keys, in insertion order.  Inserting or
         # deleting items while iterating does not raise RuntimeError as for
         # dict, since items may also expire meanwhile.
-        for key in list(Cache.__iter__(self)):
-            # "freeze" time for iterator access
-            with self.timer as time:
-                link = self.__links.get(key)
+        keys = list(Cache.__iter__(self))
+        if not keys:
+            return
+        timer = self.timer
+        links = self.__links
+        it = iter(keys)
+        key = next(it)
+        # "freeze" time for iterator access, refreshing it for each key
+        with timer as time:
+            # the first key uses the time from entering the timer
+            link = links.get(key)
+            if link is not None and time < link.expires:
+                yield key
+            for key in it:
+                time = timer._refresh()
+                link = links.get(key)
                 if link is not None and time < link.expires:
                     yield key
 
@@ -777,10 +795,22 @@ class TLRUCache(_TimedCache):
         # Iterate over a snapshot of keys, in insertion order.  Inserting or
         # deleting items while iterating does not raise RuntimeError as for
         # dict, since items may also expire meanwhile.
-        for key in list(Cache.__iter__(self)):
-            # "freeze" time for iterator access
-            with self.timer as time:
-                item = self.__items.get(key)
+        keys = list(Cache.__iter__(self))
+        if not keys:
+            return
+        timer = self.timer
+        items = self.__items
+        it = iter(keys)
+        key = next(it)
+        # "freeze" time for iterator access, refreshing it for each key
+        with timer as time:
+            # the first key uses the time from entering the timer
+            item = items.get(key)
+            if item is not None and time < item.expires:
+                yield key
+            for key in it:
+                time = timer._refresh()
+                item = items.get(key)
                 if item is not None and time < item.expires:
                     yield key
 
