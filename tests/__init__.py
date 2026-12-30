@@ -882,6 +882,18 @@ class TimedCacheTestMixin(CacheTestMixin[T]):
         self.assertEqual({(1, 1)}, set(cache.expire()))
         self.assertEqual([2], [key for key in cache])
 
+    def test_timed_iter_frozen(self):
+        cache = self.cache(maxsize=2, ttl=1)
+        cache.update({1: 1, 2: 2})
+        # time does not advance while the caller holds the timer
+        keys = []
+        with cache.timer:
+            for key in cache:
+                keys.append(key)
+                cache.timer.tick()
+        self.assertEqual([1, 2], keys)
+        self.assertEqual([], list(cache))
+
     def test_timed_iter_modify(self):
         cache = self.cache(maxsize=6, ttl=2)
         cache.update({1: 1, 2: 2, 3: 3})
