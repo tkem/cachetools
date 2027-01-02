@@ -18,6 +18,17 @@ class TTLCacheTest(unittest.TestCase, TimedCacheTestMixin[TTLCache]):
         cache = TTLCache[int, int, int](maxsize=2, ttl=2, timer=self.Timer())
         self.assertEqual(2, cache.ttl)
 
+    def test_ttl_negative(self):
+        with self.assertRaises(ValueError):
+            TTLCache(maxsize=2, ttl=-1)
+
+        with self.assertRaises(ValueError):
+            TTLCache(maxsize=2, ttl=-math.inf)
+
+    def test_ttl_zero(self):
+        cache = TTLCache[int, int, int](maxsize=2, ttl=0, timer=self.Timer())
+        self.assertEqual(0, cache.ttl)
+
     def test_ttl_default_timer_stubs(self):
         # type stubs must infer key and value types with the default timer
         cache: TTLCache[str, int] = TTLCache(maxsize=2, ttl=math.inf)
